@@ -68,11 +68,15 @@ Các file đã dịch sẽ xuất hiện trong thư mục `./translated_output/d
 -   `--no-cache`: Tắt bộ đệm dịch.
 
 ### Lưu ý về định dạng Ruby Marshal (`.rvdata2`, `.rxdata`)
-Hỗ trợ các định dạng này phụ thuộc vào thư viện `rmarshal`, vốn có thể khó cài đặt trên một số hệ thống. Dự án được cấu hình để hoạt động mà không cần nó. Tuy nhiên, nếu bạn cần xử lý các loại file này, bạn có thể thử cài đặt riêng:
+Hỗ trợ các định dạng này phụ thuộc vào backend Ruby Marshal. Bạn có thể cài đặt MỘT trong hai lựa chọn sau:
 ```bash
+# Tùy chọn 1: C extension, nhanh hơn (nếu hệ thống hỗ trợ)
 pip install rmarshal
+
+# Tùy chọn 2: Pure Python
+pip install ruby-marshal
 ```
-Nếu cài đặt thất bại, chương trình vẫn sẽ chạy nhưng sẽ bỏ qua các loại file này.
+Chương trình sẽ tự động phát hiện và sử dụng backend nào có sẵn. Nếu không có backend nào được cài, các định dạng này sẽ bị vô hiệu hóa tự động và được bỏ qua.
 
 ## Cấu trúc dự án
 ```

@@ -5,5 +5,7 @@ lxml>=5.2.1
 chardet>=5.2.0
 colorama>=0.4.6
 orjson>=3.10.0
+# Optional Ruby Marshal backends (install one if you need Ruby formats)
 # rmarshal>=1.2.0
+# ruby-marshal>=0.4.0
 PyYAML>=6.0

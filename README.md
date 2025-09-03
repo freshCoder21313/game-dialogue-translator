@@ -68,11 +68,15 @@ The translated files will appear in `./translated_output/demo/`.
 -   `--no-cache`: Disable the translation cache.
 
 ### A Note on Ruby Marshal formats (`.rvdata2`, `.rxdata`)
-Support for these formats depends on the `rmarshal` library, which can be difficult to install on some systems. The project is configured to work without it, but if you need to process these files, you can try installing it separately:
+Support for these formats depends on a Ruby Marshal backend. You can install ONE of the following:
 ```bash
+# Option 1: C extension (faster when available)
 pip install rmarshal
+
+# Option 2: Pure Python
+pip install ruby-marshal
 ```
-If the installation fails, the script will still run but will skip these file types.
+The tool will auto-detect whichever backend is available. If none is installed, these formats are disabled and skipped gracefully.
 
 ## Project Layout
 ```
