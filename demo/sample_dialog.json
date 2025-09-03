@@ -1,0 +1,27 @@
+{
+  "characters": [
+    {
+      "id": 1,
+      "name": "Alice",
+      "title": "Warrior",
+      "dialog": [
+        "Hello!",
+        "Be careful."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Bob",
+      "title": "Mage",
+      "dialog": [
+        "Need a potion?",
+        "Thanks!"
+      ]
+    }
+  ],
+  "ui": {
+    "start": "New Game",
+    "load": "Load Game",
+    "quit": "Quit"
+  }
+}
