@@ -1,4 +1,4 @@
-def process_txt_file(content: str, translator, cache, target_lang: str, dry_run: bool) -> str:
+async def process_txt_file(content: str, translator, cache, target_lang: str, dry_run: bool) -> str:
     if not content.strip():
         return content
     if cache:
@@ -9,7 +9,7 @@ def process_txt_file(content: str, translator, cache, target_lang: str, dry_run:
         return cached
     if dry_run:
         return content
-    out = translator.translate(content, target_lang)
+    out = await translator.translate(content, target_lang)
     if cache:
         cache.put(content, target_lang, out)
     return out
