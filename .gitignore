@@ -1,0 +1,4 @@
+.venv/
+translated_*/
+www/
+__pycache__/

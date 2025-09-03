@@ -1,6 +1,15 @@
+"""
+Handler for Ruby Marshal files (.rvdata2, .rxdata, etc.).
+Depends on the 'rmarshal' library, which may not be available on all systems.
+The handler is designed to fail gracefully if rmarshal is not installed.
+"""
 
 from typing import Any, Callable, Optional, List, Dict
-import rmarshal
+
+try:
+    import rmarshal
+except ImportError:
+    rmarshal = None
 
 async def _walk_and_replace_ruby(obj: Any, translation_map: Dict[str, str]) -> Any:
     if isinstance(obj, str):
@@ -31,6 +40,9 @@ def _collect_strings_ruby(obj: Any, strings: List[str]):
             _collect_strings_ruby(value, strings)
 
 async def process_ruby_marshal_file(content_bytes: bytes, translator: Any, cache: Optional[Any], target_lang: str, dry_run: bool) -> bytes:
+    if rmarshal is None:
+        raise NotImplementedError("The 'rmarshal' library is not installed. Cannot process Ruby Marshal files.")
+
     unmarshalled_obj = rmarshal.load(content_bytes)
     
     strings_to_translate = []

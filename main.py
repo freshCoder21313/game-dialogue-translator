@@ -21,10 +21,21 @@ from file_handlers.json_handler import process_json_file
 from file_handlers.xml_handler import process_xml_file
 from file_handlers.csv_handler import process_csv_file
 from file_handlers.txt_handler import process_txt_file
-from file_handlers.ruby_marshal_handler import process_ruby_marshal_file
 from file_handlers.yaml_handler import process_yaml_file
 
-SUPPORTED_FORMATS = {"json", "xml", "csv", "txt", "rvdata2", "rxdata", "rpgsave", "yaml", "yml"}
+# --- Graceful handler import ---
+SUPPORTED_FORMATS = {"json", "xml", "csv", "txt", "yaml", "yml"}
+RUBY_FORMATS = {"rvdata2", "rxdata", "rpgsave"}
+
+try:
+    from file_handlers.ruby_marshal_handler import process_ruby_marshal_file
+    SUPPORTED_FORMATS.update(RUBY_FORMATS)
+    ruby_handler_available = True
+except (ImportError, NotImplementedError):
+    process_ruby_marshal_file = None
+    ruby_handler_available = False
+# -----------------------------
+
 
 def infer_format(path: Path) -> Optional[str]:
     ext = path.suffix.lower().lstrip('.')
@@ -43,10 +54,10 @@ def should_process_key(key: Optional[str], mode: str, include_re: Optional[re.Pa
     # Default heuristic: common dialogue-ish keys
     return key.lower() in {"name", "title", "dialog", "dialogue", "text", "message", "choice", "subtitle"}
 
-async def process_file(path: Path, out_root: Path, translator: GeminiTranslator, cache: Optional[TranslationCache],
+async def process_file(path: Path, relative_base: Path, out_root: Path, translator: GeminiTranslator, cache: Optional[TranslationCache],
                  target_lang: str, fmt: str, mode: str, include_re: Optional[re.Pattern],
                  exclude_re: Optional[re.Pattern], csv_cols: Optional[Iterable[int]], dry_run: bool) -> None:
-    out_path = mirror_path(path, out_root)
+    out_path = mirror_path(path, relative_base, out_root)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     if fmt == "json":
@@ -69,7 +80,10 @@ async def process_file(path: Path, out_root: Path, translator: GeminiTranslator,
         result_text = await process_txt_file(text, translator, cache, target_lang, dry_run)
         if not dry_run:
             write_text_safely(out_path, result_text)
-    elif fmt in {"rvdata2", "rxdata", "rpgsave"}:
+    elif fmt in RUBY_FORMATS:
+        if not ruby_handler_available or process_ruby_marshal_file is None:
+            print(f"{Fore.YELLOW}Skipping {path.name}: Ruby Marshal handler not available (missing 'rmarshal' library).{Style.RESET_ALL}")
+            return
         content = path.read_bytes()
         result_bytes = await process_ruby_marshal_file(content, translator, cache, target_lang, dry_run)
         if not dry_run:
@@ -80,14 +94,16 @@ async def process_file(path: Path, out_root: Path, translator: GeminiTranslator,
         if not dry_run:
             out_path.write_bytes(result_bytes)
     else:
-        raise ValueError(f"Unsupported format: {fmt}")
+        # This case should ideally not be reached if infer_format is correct
+        print(f"{Fore.YELLOW}Skipping {path.name}: Unsupported format '{fmt}'.{Style.RESET_ALL}")
+
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Translate game dialogues with Gemini while preserving file structure.")
     p.add_argument("--input", required=True, help="Input folder (e.g., game root or extracted APK folder)")
     p.add_argument("--output", default="./translated_output", help="Output root folder (mirrors input structure)")
     p.add_argument("--lang", required=True, help="Target language code (e.g., vi, en, ja)")
-    p.add_argument("--format", default="auto", choices=["auto", "json", "xml", "csv", "txt", "rvdata2", "rxdata", "rpgsave", "yaml", "yml"], help="Force a format or auto-detect by extension")
+    p.add_argument("--format", default="auto", choices=["auto"] + sorted(list(SUPPORTED_FORMATS)), help="Force a format or auto-detect by extension")
     p.add_argument("--mode", default="all", choices=["all", "dialog"], help="Translate all strings or only probable dialogue keys")
     p.add_argument("--include-keys", default=None, help="Regex of key names to include (json/xml)")
     p.add_argument("--exclude-keys", default=None, help="Regex of key names to exclude (json/xml)")
@@ -101,7 +117,16 @@ async def main() -> int:
     load_dotenv()
     args = parse_args()
 
+    if not ruby_handler_available:
+        print(f"{Fore.YELLOW}Warning: 'rmarshal' library not found. Support for {', '.join(RUBY_FORMATS)} files is disabled.{Style.RESET_ALL}")
+        print(f"{Fore.YELLOW}To enable, try running: pip install rmarshal{Style.RESET_ALL}")
+
+
     in_root = Path(args.input).resolve()
+    # The base for calculating relative paths should be the parent of the input path,
+    # so that the input path's name is included in the output structure.
+    relative_base = in_root.parent
+
     out_root = Path(args.output).resolve()
     out_root.mkdir(parents=True, exist_ok=True)
 
@@ -140,7 +165,7 @@ async def main() -> int:
     
     tasks = []
     for path, fmt in files_to_process:
-        tasks.append(process_file(path, out_root, translator, cache, args.lang, fmt, args.mode, include_re, exclude_re, csv_cols, args.dry_run))
+        tasks.append(process_file(path, relative_base, out_root, translator, cache, args.lang, fmt, args.mode, include_re, exclude_re, csv_cols, args.dry_run))
 
     for f in tqdm(asyncio.as_completed(tasks), total=len(tasks)):
         try:
@@ -148,7 +173,7 @@ async def main() -> int:
         except Exception as e:
             # This is a simplistic way to catch errors from tasks.
             # In a real app, you might want to associate errors with specific files.
-            print(f"{Fore.RED}A task failed: {e}{Style.RESET_ALL}")
+            print(f"{Fore.RED}A task failed on {f}: {e}{Style.RESET_ALL}")
 
     if cache:
         cache.close()
@@ -156,4 +181,14 @@ async def main() -> int:
     return 0
 
 if __name__ == "__main__":
-    raise SystemExit(asyncio.run(main()))
+    # Wrap in a try block to catch top-level exceptions
+    try:
+        # It's good practice to use asyncio.run() directly
+        # and handle exit codes based on its result.
+        sys.exit(asyncio.run(main()))
+    except KeyboardInterrupt:
+        print(f"\n{Fore.YELLOW}Operation cancelled by user.{Style.RESET_ALL}")
+        sys.exit(1)
+    except Exception as e:
+        print(f"{Fore.RED}An unexpected error occurred: {e}{Style.RESET_ALL}", file=sys.stderr)
+        sys.exit(1)

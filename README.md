@@ -1,50 +1,70 @@
 # Game Dialogue Translator (Gemini-powered, Python)
 
-A skeleton CLI tool that scans game folders (e.g., RPG Maker's `www`, Ren'Py, etc.), detects dialogue text files, and translates them with Google's Gemini API while preserving file structure and formats.
+A CLI tool that scans game folders, detects dialogue files, and translates them using the Google Gemini API while preserving the original file structure and formats.
 
-> ⚠️ This is a starter template. You can extend handlers or plug in more formats (e.g., `.rvdata2`, `.rpgsave`) as needed.
+> ⚠️ This is a starter template. You can extend handlers or plug in more formats as needed.
 
 ## Features
-- Scan input folder recursively and process text-like files (JSON, XML, CSV, TXT).
-- Heuristics and optional filters to only translate likely dialogue keys.
-- Caching layer to avoid duplicate API calls.
-- Preserves structure and writes to a mirrored `translated_output` tree.
-- Dry-run mode for safe preview.
+- Scans an input folder recursively.
+- Supports multiple file formats: **JSON, XML, CSV, TXT, YAML/YML**.
+- Heuristics and optional filters to translate only specific dialogue keys.
+- Caching layer to avoid re-translating identical text, saving API costs.
+- Preserves the original directory structure in the output folder.
+- Dry-run mode for safe previews.
+- Glossary support to maintain consistent translations for specific terms.
 
 ## Requirements
 - Python 3.11+
-- A Google Gemini API key (env var `GEMINI_API_KEY`)
-- Optional: `apktool` on PATH if you plan to unpack/repack APKs externally (not automated in this template).
+- A Google Gemini API key.
 
-### Install
-```bash
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-cp .env.example .env  # then edit .env to add your key
-```
+### Installation
+1.  **Clone the repository and navigate into it.**
+2.  **Create and activate a virtual environment:**
+    ```bash
+    python -m venv .venv
+    # On Windows
+    .venv\Scripts\activate
+    # On macOS/Linux
+    source .venv/bin/activate
+    ```
+3.  **Install dependencies:**
+    ```bash
+    pip install -r requirements.txt
+    ```
+4.  **Configure your API key:**
+    -   Copy the example `.env.example` file to a new file named `.env`.
+    -   Open the `.env` file and paste your Google Gemini API key.
+    ```bash
+    # In .env
+    GEMINI_API_KEY="YOUR_API_KEY_HERE"
+    ```
 
 ### Quick Start
+To translate all supported files in the `demo` folder into Vietnamese:
 ```bash
-python main.py --input ./demo --lang vi --output ./translated_output
+python main.py --input ./demo --lang vi
 ```
-- `--format auto|json|xml|csv|txt` (default: auto)
-- `--mode all|dialog` (default: all)  # 'dialog' uses simple heuristics + include/exclude filters
-- `--include-keys "name|dialog|text"` (regex)  # only for json/xml key names
-- `--exclude-keys "path|file|url"` (regex)
-- `--csv-cols "2,3"`  # translate only selected csv column indices (0-based). Omit to translate all text columns
-- `--dry-run`  # show planned work, no writes
-- `--no-cache`  # disable translation cache
+The translated files will appear in `./translated_output/demo/`.
 
-### Example
+### Command-Line Arguments
+-   `--input <path>`: (Required) Path to the input folder.
+-   `--output <path>`: Path to the output folder. (Default: `./translated_output`)
+-   `--lang <lang_code>`: (Required) Target language code (e.g., `vi`, `en`, `ja`).
+-   `--format <format>`: Force a specific format. (Default: `auto`). Choices: `auto`, `json`, `xml`, `csv`, `txt`, `yaml`, `yml`.
+-   `--mode <mode>`: `all` to translate all strings, or `dialog` to use heuristics for dialogue-like keys. (Default: `all`).
+-   `--include-keys <regex>`: Regex for keys to include (for JSON/XML).
+-   `--exclude-keys <regex>`: Regex for keys to exclude (for JSON/XML).
+-   `--csv-cols <indices>`: Comma-separated column indices to translate in CSV files (e.g., `"0,2"`).
+-   `--glossary <path>`: Path to a JSON or YAML glossary file for consistent term translation.
+-   `--dry-run`: Preview the translation plan without writing any files.
+-   `--no-cache`: Disable the translation cache.
+
+### A Note on Ruby Marshal formats (`.rvdata2`, `.rxdata`)
+Support for these formats depends on the `rmarshal` library, which can be difficult to install on some systems. The project is configured to work without it, but if you need to process these files, you can try installing it separately:
 ```bash
-python main.py --input ./demo --lang en --output ./translated_output --include-keys "name|text|dialog" --mode dialog
+pip install rmarshal
 ```
-
-### Notes
-- APKs: use external tools to extract the APK (e.g., `apktool d app.apk -o extracted_apk`), then run this tool on the extracted assets (usually `assets/` or `res/raw/`). Repacking is outside this template's scope.
-- RPG Maker MV/MZ (`www`): JSON event data in `www/data/*.json` often contains strings in `name`, `note`, `text` arrays; this template's JSON handler will traverse *all* string values unless filtered by `--mode dialog` + `--include-keys`.
-- Custom formats (`.rvdata2`, `.rpgsave`, `.rxdata`, etc.) are not implemented here—add a handler in `file_handlers/` and wire it in `main.py`.
+If the installation fails, the script will still run but will skip these file types.
 
 ## Project Layout
 ```
@@ -57,7 +77,9 @@ game-dialogue-translator/
 │  ├─ json_handler.py
 │  ├─ xml_handler.py
 │  ├─ csv_handler.py
-│  └─ txt_handler.py
+│  ├─ txt_handler.py
+│  ├─ yaml_handler.py
+│  └─ ruby_marshal_handler.py
 ├─ utils/
 │  ├─ fs.py
 │  ├─ cache.py
@@ -67,4 +89,4 @@ game-dialogue-translator/
 ```
 
 ## License
-MIT (do whatever, but no warranty).
+MIT

@@ -5,5 +5,5 @@ lxml>=5.2.1
 chardet>=5.2.0
 colorama>=0.4.6
 orjson>=3.10.0
-rmarshal>=1.2.0
+# rmarshal>=1.2.0
 PyYAML>=6.0
