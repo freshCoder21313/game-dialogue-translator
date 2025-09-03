@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 from tqdm import tqdm
 from colorama import Fore, Style
 
-from ai_translator import GeminiTranslator
+from ai_translator import GeminiTranslator, RateLimitExhausted
 from utils.fs import iter_files, write_text_safely, mirror_path
 from utils.cache import TranslationCache
 from utils.detect_encoding import read_text_file
@@ -165,11 +165,23 @@ async def main() -> int:
     
     tasks = []
     for path, fmt in files_to_process:
-        tasks.append(process_file(path, relative_base, out_root, translator, cache, args.lang, fmt, args.mode, include_re, exclude_re, csv_cols, args.dry_run))
+        tasks.append(asyncio.create_task(process_file(path, relative_base, out_root, translator, cache, args.lang, fmt, args.mode, include_re, exclude_re, csv_cols, args.dry_run)))
 
     for f in tqdm(asyncio.as_completed(tasks), total=len(tasks)):
         try:
             await f
+        except RateLimitExhausted as e:
+            print(f"{Fore.RED}Rate limit/quota exhausted across all configured Gemini API keys: {e}{Style.RESET_ALL}")
+            # Cancel remaining tasks and stop processing
+            for t in tasks:
+                if t is not f and not t.done():
+                    t.cancel()
+            # Drain cancellations
+            await asyncio.gather(*tasks, return_exceptions=True)
+            if cache:
+                cache.close()
+            print(f"{Fore.YELLOW}Stopped due to exhausted quota. Try later or add more API keys via GEMINI_API_KEYS.{Style.RESET_ALL}")
+            return 2
         except Exception as e:
             # This is a simplistic way to catch errors from tasks.
             # In a real app, you might want to associate errors with specific files.

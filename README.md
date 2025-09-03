@@ -15,7 +15,7 @@ A CLI tool that scans game folders, detects dialogue files, and translates them 
 
 ## Requirements
 - Python 3.11+
-- A Google Gemini API key.
+- One or more Google Gemini API keys.
 
 ### Installation
 1.  **Clone the repository and navigate into it.**
@@ -31,13 +31,21 @@ A CLI tool that scans game folders, detects dialogue files, and translates them 
     ```bash
     pip install -r requirements.txt
     ```
-4.  **Configure your API key:**
+4.  **Configure your API key(s):**
     -   Copy the example `.env.example` file to a new file named `.env`.
-    -   Open the `.env` file and paste your Google Gemini API key.
+    -   Open the `.env` file and configure Gemini API keys:
     ```bash
-    # In .env
+    # Single key (backward compatible)
     GEMINI_API_KEY="YOUR_API_KEY_HERE"
+
+    # Or multiple keys (comma/semicolon/newline-separated)
+    GEMINI_API_KEYS="key1,key2;key3\nkey4"
     ```
+    The app rotates keys on 429/quota errors. If all keys are exhausted, translation stops.
+
+### Quota exhaustion behavior
+- The app rotates through keys from `GEMINI_API_KEYS` (and `GEMINI_API_KEY` if present).
+- If all keys hit 429/quota errors, it cancels pending tasks and stops, advising you to add more keys or try later.
 
 ### Quick Start
 To translate all supported files in the `demo` folder into Vietnamese:

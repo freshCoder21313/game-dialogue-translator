@@ -15,7 +15,7 @@ Một công cụ dòng lệnh (CLI) giúp quét các thư mục game, tìm các 
 
 ## Yêu cầu
 - Python 3.11+
-- Một khóa API của Google Gemini.
+- Một hoặc nhiều khóa API của Google Gemini.
 
 ### Cài đặt
 1.  **Clone repository và di chuyển vào thư mục dự án.**
@@ -33,11 +33,19 @@ Một công cụ dòng lệnh (CLI) giúp quét các thư mục game, tìm các 
     ```
 4.  **Cấu hình API key của bạn:**
     -   Sao chép file `.env.example` thành một file mới tên là `.env`.
-    -   Mở file `.env` và dán khóa API Google Gemini của bạn vào đó.
+    -   Mở file `.env` và cấu hình khóa API Google Gemini:
     ```bash
-    # Trong file .env
+    # Một khóa (tương thích ngược)
     GEMINI_API_KEY="YOUR_API_KEY_HERE"
+
+    # Hoặc nhiều khóa (ngăn cách bằng dấu phẩy/chấm phẩy/xuống dòng)
+    GEMINI_API_KEYS="key1,key2;key3\nkey4"
     ```
+    Ứng dụng sẽ tự động xoay vòng giữa các khóa khi gặp lỗi 429/quota. Nếu tất cả khóa đều hết quota, quá trình dịch sẽ dừng.
+
+### Hành vi khi hết quota
+- Ứng dụng xoay vòng qua các API key trong `GEMINI_API_KEYS` (và `GEMINI_API_KEY` nếu có).
+- Nếu mọi key đều trả về lỗi 429/quota, ứng dụng sẽ hủy các tác vụ còn lại và dừng, in cảnh báo để bạn thêm key mới hoặc thử lại sau.
 
 ### Bắt đầu nhanh
 Để dịch tất cả các file được hỗ trợ trong thư mục `demo` sang tiếng Việt:
